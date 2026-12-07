@@ -22,7 +22,8 @@
 # object's value is always the image reference, so a verify that reads the
 # wrong image's data fails too.
 #
-# The boot tables (db_env_args, db_dit_flags, db_docker_flags) live here too so
+# The boot tables (db_env_args, db_dit_flags, db_docker_flags,
+# db_container_args) live here too so
 # the dit run in test_database, the unmanaged docker run in test_migrate and
 # the local harness all start every image the same way.
 #
@@ -94,7 +95,20 @@ db_dit_flags() {
 db_docker_flags() {
   local db_version="$1"
   case "$db_version" in
-    *db2*)         echo "--privileged" ;;
+    *db2*)         echo "--privileged $(db_container_args "$db_version")" ;;
+  esac
+}
+
+# Container flags passed through to docker on every start of the repository:
+# after '--' on dit run and dit clone, and on the unmanaged docker run.
+db_container_args() {
+  local db_version="$1"
+  case "$db_version" in
+    # Db2 records the container hostname in db2nodes.cfg on the /database
+    # volume. Since 12.1.6.0 a restart skips db2icrt, which used to rewrite
+    # it, so a clone (new container, new hostname) fails with SQL6031N
+    # reason code 10 (run 47596780543). Every Db2 container gets one name.
+    *db2*)         echo "--hostname db2" ;;
   esac
 }
 
