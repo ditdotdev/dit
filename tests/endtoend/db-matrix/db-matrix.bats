@@ -41,10 +41,11 @@ test_database() {
   
   # Run. Every image's boot requirements (env, flags, container command) live
   # in the db_* tables in db-matrix-engines.bash so the unmanaged docker run
-  # in test_migrate starts the engine the same way.
+  # in test_migrate starts the engine the same way. db_container_args goes
+  # through to docker after '--', here and on the clone below.
   # shellcheck disable=SC2046  # the table output is deliberately word-split
   "$D3" run -n "$repo_name" $(db_dit_flags "$db_version") $(db_env_args "$db_version") \
-    "$db_version" || return 1
+    "$db_version" -- $(db_container_args "$db_version") || return 1
   if [[ "$db_version" == *"tigergraph"* ]]; then
     # TigerGraph services must be started manually via gadmin after launch.
     wait_for_up "$repo_name" 60 || return 1
@@ -189,11 +190,13 @@ test_database() {
     echo "DEBUG: [$(date +%H:%M:%S.%3N)] Repository $repo_name NOT in PostgreSQL - proceeding with clone"
   fi
 
-  # Clone
+  # Clone. The commit carries env, privileged and port mapping, not the
+  # pass-through docker args, so db_container_args is given again here.
+  # shellcheck disable=SC2046  # the table output is deliberately word-split
   if [[ "$db_version" == *"dynamodb"* ]]; then
-    "$D3" clone -n "$repo_name" -P "$URI" || return 1
+    "$D3" clone -n "$repo_name" -P "$URI" -- $(db_container_args "$db_version") || return 1
   else
-    "$D3" clone -n "$repo_name" "$URI" || return 1
+    "$D3" clone -n "$repo_name" "$URI" -- $(db_container_args "$db_version") || return 1
   fi
   # Verify container is running after clone
   local timeout=30
